@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>পথরেখা — আপনার ভ্রমণের ম্যাপ ভিডিও</title>
+<meta name="description" content="বাংলাদেশের ম্যাপে নিজের ভ্রমণের অ্যানিমেশন ভিডিও বানান — 16:9 ও Reels, 720p থেকে 1440p।">
+<meta name="theme-color" content="#07140f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash" aria-hidden="true">
+  <svg viewBox="0 0 400 520"><path id="spLand"/><g id="spRoutes"></g></svg>
+  <h2>পথরেখা</h2>
+  <p>আপনার পথ, আপনার গল্প</p>
+  <small>ট্যাপ করে ঢুকুন</small>
+</div>
+<header>
+  <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40C8 20 40 30 38 10"/><circle cx="8" cy="40" r="5"/><circle cx="38" cy="10" r="5"/></svg>পথরেখা</h1>
+  <p>আপনার পথ, আপনার গল্প — ভ্রমণের ম্যাপ ভিডিও বানান</p>
+  <button id="guideBtn">▶ কীভাবে ভিডিও বানাবেন?</button>
+</header>
+<dialog id="guide" aria-label="কীভাবে ভিডিও বানাবেন">
+  <button id="guideClose" aria-label="বন্ধ করুন">✕</button>
+  <h2>কীভাবে ভিডিও বানাবেন</h2>
+  <video id="guideVideo" src="guide.mp4" controls playsinline muted preload="none" poster="guide.jpg"></video>
+  <ol>
+    <li>জায়গার নাম সার্চ করুন বা ম্যাপে ট্যাপ করুন — শুরুর জায়গা আগে</li>
+    <li>একমুখী, যাওয়া-আসা বা ঘুরে শুরুতে — বেছে “ট্রিপ যোগ করুন”</li>
+    <li>নিজের নাম, ছবি ও লেখা দিন</li>
+    <li>সাইজ ও কোয়ালিটি বেছে নিন, ▶ দিয়ে দেখে নিন</li>
+    <li>“ভিডিও তৈরি করুন” চেপে ডাউনলোড করুন</li>
+  </ol>
+  <button class="primary big" id="guideTry">✨ উদাহরণ দিয়ে দেখুন</button>
+</dialog>
+
+<main>
+<div class="col">
+  <section>
+    <h2>১. ট্রিপ বানান</h2>
+    <div class="searchbox">
+      <input id="search" type="search" placeholder="জেলা, উপজেলা বা জায়গার নাম লিখুন…" autocomplete="off" aria-label="জায়গা খুঁজুন">
+      <div id="results" hidden></div>
+    </div>
+    <div class="mapbox">
+      <canvas id="picker" aria-label="ম্যাপ থেকে জায়গা বাছুন"></canvas>
+      <div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button><button id="zreset" aria-label="পুরো দেশ">⟲</button></div>
+      <div id="pop" hidden></div>
+      <small id="pickAttrib"></small>
+    </div>
+    <p class="hint">ম্যাপের বিন্দুতে ট্যাপ করলে জায়গা যোগ হবে। খালি জায়গায় ট্যাপ করলে নিজের নাম দিয়ে পিন বসাতে পারবেন।</p>
+
+    <h3>এই ট্রিপের পথ</h3>
+    <ol id="draft"></ol>
+    <fieldset class="seg" id="mode">
+      <label><input type="radio" name="mode" value="one" checked><span>একমুখী →</span></label>
+      <label><input type="radio" name="mode" value="return"><span>যাওয়া-আসা ⇄</span></label>
+      <label><input type="radio" name="mode" value="loop"><span>ঘুরে শুরুতে ↻</span></label>
+    </fieldset>
+    <p class="hint" id="preview_path"></p>
+    <div class="row"><button class="primary" id="addTrip">✔ ট্রিপ যোগ করুন</button><button id="clearDraft">খালি করুন</button></div>
+  </section>
+
+  <section>
+    <h2>২. আমার ট্রিপগুলো</h2>
+    <p class="hint" id="summary"></p>
+    <ol id="trips"></ol>
+    <div class="row">
+      <button id="sample">উদাহরণ দেখুন</button>
+      <button id="shareLink">🔗 লিংক শেয়ার</button>
+      <button id="backup">💾 সেভ ফাইল</button>
+      <label class="file">📂 ফাইল খুলুন<input type="file" id="restore" accept=".json,application/json"></label>
+      <button id="clearAll" class="danger">সব মুছুন</button>
+    </div>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2>৩. নাম, ছবি ও লেখা</h2>
+    <div class="fields">
+      <label>আপনার নাম<input id="author" maxlength="30" placeholder="যেমন: Mahim"></label>
+      <label>নামের স্টাইল<select id="nameStyle"><option value="gold">সোনালি সিগনেচার</option><option value="badge">রঙিন ব্যাজ</option><option value="neon">নিয়ন</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="nameAlways" checked> পুরো ভিডিওতে নাম দেখাও</label>
+    <label class="check"><input type="checkbox" id="introOn" checked> ভিডিওর শুরুতে ইন্ট্রো রাখুন</label>
+    <div class="row"><label class="file">🖼️ নিজের ছবি দিন<input type="file" id="photo" accept="image/*"></label><button id="noPhoto" hidden>ছবি সরান</button><span class="hint" id="photoName"></span></div>
+    <input id="line1" maxlength="60" aria-label="প্রথম লাইন">
+    <input id="line2" maxlength="60" aria-label="দ্বিতীয় লাইন">
+    <input id="line3" maxlength="60" aria-label="তৃতীয় লাইন (হলুদ)">
+  </section>
+
+  <section>
+    <h2>৪. ভিডিও সেটিংস</h2>
+    <div class="fields">
+      <label>সাইজ<select id="ratio"><option value="9:16">Reels 9:16</option><option value="16:9">YouTube 16:9</option></select></label>
+      <label>কোয়ালিটি<select id="quality"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option></select></label>
+      <label>ম্যাপ<select id="style"><option value="satellite">Satellite</option><option value="simple">সাধারণ ম্যাপ</option></select></label>
+      <label>গতি<select id="legSec"><option value="1.8">ধীর</option><option value="1.2" selected>মাঝারি</option><option value="0.7">দ্রুত</option></select></label>
+      <label>ভিডিওর ভাষা<select id="lang"><option value="en">English</option><option value="bn">বাংলা</option></select></label>
+      <label>সাল<input id="year" maxlength="12"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="districtLines"> জেলার সীমানা দেখাও</label>
+    <div class="row"><label class="file">🎵 গান যোগ করুন<input type="file" id="music" accept="audio/*"></label><button id="noMusic" hidden>গান সরান</button><span class="hint" id="musicName"></span></div>
+  </section>
+
+  <section id="out">
+    <h2>৫. দেখুন ও ডাউনলোড</h2>
+    <div class="stage"><canvas id="player" aria-label="ভিডিও প্রিভিউ"></canvas></div>
+    <div class="row player"><button id="play" aria-label="Play">▶</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="সময়"><span id="time">0:00</span></div>
+    <button class="primary big" id="export">⬇ ভিডিও তৈরি করুন</button>
+    <div id="busy" hidden><p id="status"></p><progress id="bar" max="1" value="0"></progress><button id="cancel">বাতিল</button></div>
+    <div id="result" hidden>
+      <video id="video" controls playsinline></video>
+      <p class="hint" id="info"></p>
+      <div class="row"><a class="btn primary" id="download">⬇ ডাউনলোড</a><button id="shareVideo">📤 শেয়ার</button></div>
+    </div>
+  </section>
+</div>
+</main>
+<footer>সীমানা: geoBoundaries (CC BY 4.0) ও Natural Earth · Satellite: Sentinel-2 cloudless by EOX (CC BY 4.0) · আপনার ছবি ও গান আপনার ডিভাইসেই থাকে।</footer>
+<div id="toast" role="status"></div>
+<script src="geodata.js"></script>
+<script src="places.js"></script>
+<script src="mp4-muxer.js"></script>
+<script src="render.js"></script>
+<script src="app.js"></script>
+<script src="splash.js"></script>
+</body>
+</html>

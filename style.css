@@ -1,0 +1,75 @@
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:#07140f;color:#eef7f1;font:16px/1.55 'Hind Siliguri','Poppins',system-ui,sans-serif}
+header,footer{text-align:center;padding:20px 14px}
+h1{font-size:1.4rem}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:14px 0 6px}
+header p,.hint,footer{color:#93ab9f;font-size:.88rem}
+main{display:grid;gap:14px;max-width:1100px;margin:auto;padding:0 10px;align-items:start;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.col{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+section{background:#0f231b;border:1px solid #21402f;border-radius:16px;padding:14px;min-width:0}
+button,input,select,.btn,.file{font:inherit;color:inherit;background:#15301f;border:1px solid #2d5440;border-radius:10px;min-height:42px;padding:6px 12px}
+button,.btn,.file,select{cursor:pointer}
+.btn,.file{display:inline-flex;align-items:center;text-decoration:none}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file:focus-within,:focus-visible{outline:2px solid #ffce45;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select{width:100%}
+input[maxlength]{margin-top:8px}
+.primary{background:#ffce45;color:#08130d;border-color:#ffce45;font-weight:700}
+.danger{color:#ff9d9d}
+.big{width:100%;margin-top:10px;font-size:1.1rem;min-height:52px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.check{display:flex;gap:8px;align-items:center;min-height:42px}
+.searchbox{position:relative;margin-bottom:8px}
+#results{position:absolute;z-index:5;left:0;right:0;top:100%;max-height:300px;overflow:auto;background:#122a1e;border:1px solid #2d5440;border-radius:12px;box-shadow:0 10px 30px #0009}
+#results button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #21402f;border-radius:0;background:none}
+#results small{display:block;color:#93ab9f}
+.mapbox{position:relative;height:min(62vh,480px);border-radius:12px;overflow:hidden}
+#picker{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.zoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}
+.zoom button{width:42px}
+#pop{position:absolute;left:8px;right:8px;bottom:8px;background:#0f231bf5;border:1px solid #2d5440;border-radius:12px;padding:10px}
+#pickAttrib{position:absolute;left:4px;bottom:1px;right:4px;font-size:9px;line-height:1.2;text-shadow:0 0 3px #000;pointer-events:none}
+ol{list-style:none;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+ol li{display:flex;gap:6px;align-items:center;background:#0a1b13;border-radius:10px;padding:6px 8px}
+ol li span{flex:1;min-width:0;overflow-wrap:anywhere}
+ol li button{min-width:38px;min-height:38px;padding:2px}
+#trips{max-height:380px;overflow:auto}
+.seg{border:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.seg label{position:relative}.seg input{position:absolute;opacity:0}
+.seg span{display:block;text-align:center;border:1px solid #2d5440;border-radius:10px;padding:8px 2px;cursor:pointer;font-size:.9rem}
+.seg input:checked+span{background:#2f7d4b;border-color:#7fe0a0;font-weight:700}
+.seg input:focus-visible+span{outline:2px solid #ffce45}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fields label{font-size:.85rem;color:#93ab9f}.fields select,.fields input{color:#eef7f1;margin-top:0!important}
+.stage{display:flex;justify-content:center;background:#000;border-radius:12px;overflow:hidden}
+#player,#video{display:block;max-width:100%;max-height:70vh}
+#video{width:100%;margin-top:12px;border-radius:12px;background:#000}
+.player input{flex:1;min-width:0;accent-color:#ffce45}
+progress{width:100%;height:14px;accent-color:#ffce45}
+#busy{margin-top:10px}
+#toast{position:fixed;left:12px;right:12px;bottom:18px;max-width:420px;margin:auto;text-align:center;background:#eef7f1;color:#07140f;border-radius:12px;padding:10px 14px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+#toast.show{opacity:1}
+header h1{display:flex;justify-content:center;align-items:center;gap:8px;font:400 2.3rem/1.4 Galada,'Hind Siliguri',cursive;color:#ffce45}
+header h1 svg{width:38px;height:38px;fill:#ffce45}
+header h1 svg path{fill:none;stroke:#7fe0a0;stroke-width:4;stroke-dasharray:7 6;stroke-linecap:round}
+#guideBtn{margin-top:10px;border-color:#ffce45}
+#guide{margin:auto;width:min(94vw,440px);max-height:92vh;overflow:auto;background:#0f231b;color:#eef7f1;border:1px solid #2d5440;border-radius:18px;padding:16px}
+#guide::backdrop{background:#000c}
+#guide video{display:block;width:100%;max-height:56vh;background:#000;border-radius:12px;margin:8px 0}
+#guide ol{list-style:decimal;padding-left:22px;display:block}
+#guide ol li{display:list-item;background:none;padding:3px 0}
+#guideClose{float:right;min-width:42px}
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#14402c,#050e0a 70%);cursor:pointer;transition:opacity .6s,visibility .6s}
+#splash.gone{opacity:0;visibility:hidden}
+#splash svg{width:min(62vw,300px);max-height:52vh}
+#spLand{fill:#1f4a3155;stroke:#7fe0a0;stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.6s ease forwards}
+#spRoutes path{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .7s ease forwards}
+#spRoutes circle{opacity:0;animation:pop .3s ease forwards}
+#splash h2{font:400 3.4rem/1.5 Galada,'Hind Siliguri',cursive;color:#ffce45;margin:0;opacity:0;animation:rise .8s 1.7s ease forwards}
+#splash p{opacity:0;animation:rise .8s 2.1s ease forwards}
+#splash small{color:#93ab9f;margin-top:18px;opacity:0;animation:rise .6s 2.6s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
