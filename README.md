@@ -6,6 +6,9 @@ Bangladesh-er map-e nijer travel animation video. Plain HTML/JS — kono build, 
 - 64 district + upazila/thana + jonopriyo spot search; map-e tap; custom pin; online search
 - Ek trip-e onek jayga; ekmukhi / jawa-asha / ghure shurute
 - Nijer nam (3 style), intro chobi + 3 line lekha; gaan
+- 64 jelar bikhyato jayga; pouchale chobi (Wikipedia/Wikimedia free-license, credit soho) ba nijer chobi
+- Rekhar goti slider
+- Android / iPhone / Windows / Mac-e app hisebe install (PWA)
 - "Kivabe video banaben" tutorial (guide.mp4)
 - 16:9 ar 9:16; 720p / 1080p / 1440p
 - Satellite ba simple map; English/Bangla video

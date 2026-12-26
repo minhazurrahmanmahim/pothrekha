@@ -7,6 +7,9 @@
 <meta name="description" content="বাংলাদেশের ম্যাপে নিজের ভ্রমণের অ্যানিমেশন ভিডিও বানান — 16:9 ও Reels, 720p থেকে 1440p।">
 <meta name="theme-color" content="#07140f">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="পথরেখা">
 <link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,6 +24,7 @@
   <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40C8 20 40 30 38 10"/><circle cx="8" cy="40" r="5"/><circle cx="38" cy="10" r="5"/></svg>পথরেখা</h1>
   <p>আপনার পথ, আপনার গল্প — ভ্রমণের ম্যাপ ভিডিও বানান</p>
   <button id="guideBtn">▶ কীভাবে ভিডিও বানাবেন?</button>
+  <button id="installBtn" class="primary" hidden>📲 অ্যাপ ইনস্টল করুন</button>
 </header>
 <dialog id="guide" aria-label="কীভাবে ভিডিও বানাবেন">
   <button id="guideClose" aria-label="বন্ধ করুন">✕</button>
@@ -43,6 +47,11 @@
     <div class="searchbox">
       <input id="search" type="search" placeholder="জেলা, উপজেলা বা জায়গার নাম লিখুন…" autocomplete="off" aria-label="জায়গা খুঁজুন">
       <div id="results" hidden></div>
+    </div>
+    <div class="famous">
+      <label for="district">⭐ জেলার বিখ্যাত জায়গা</label>
+      <select id="district"></select>
+      <div id="famous" class="row"></div>
     </div>
     <div class="mapbox">
       <canvas id="picker" aria-label="ম্যাপ থেকে জায়গা বাছুন"></canvas>
@@ -98,10 +107,14 @@
       <label>সাইজ<select id="ratio"><option value="9:16">Reels 9:16</option><option value="16:9">YouTube 16:9</option></select></label>
       <label>কোয়ালিটি<select id="quality"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option></select></label>
       <label>ম্যাপ<select id="style"><option value="satellite">Satellite</option><option value="simple">সাধারণ ম্যাপ</option></select></label>
-      <label>গতি<select id="legSec"><option value="1.8">ধীর</option><option value="1.2" selected>মাঝারি</option><option value="0.7">দ্রুত</option></select></label>
+      
       <label>ভিডিওর ভাষা<select id="lang"><option value="en">English</option><option value="bn">বাংলা</option></select></label>
       <label>সাল<input id="year" maxlength="12"></label>
     </div>
+    <label class="slider">⚡ রেখার গতি: <b id="speedText"></b><input type="range" id="speed" min="0.3" max="3" step="0.1" aria-label="রেখার গতি"></label>
+    <label class="check"><input type="checkbox" id="showPhotos" checked> পৌঁছালে জায়গার ছবি দেখাও</label>
+    <label class="slider">ছবি কতক্ষণ থাকবে<select id="photoSec"><option value="1">১ সেকেন্ড</option><option value="1.5">দেড় সেকেন্ড</option><option value="2.5">আড়াই সেকেন্ড</option></select></label>
+    <p class="hint">বিখ্যাত জায়গার ছবি ইন্টারনেট (Wikimedia) থেকে আসে, সব জায়গার ছবি নাও থাকতে পারে। ট্রিপ বানানোর সময় 📷 চেপে নিজের ছবিও দিতে পারেন।</p>
     <label class="check"><input type="checkbox" id="districtLines"> জেলার সীমানা দেখাও</label>
     <div class="row"><label class="file">🎵 গান যোগ করুন<input type="file" id="music" accept="audio/*"></label><button id="noMusic" hidden>গান সরান</button><span class="hint" id="musicName"></span></div>
   </section>
@@ -115,18 +128,25 @@
     <div id="result" hidden>
       <video id="video" controls playsinline></video>
       <p class="hint" id="info"></p>
+      <details id="credits" hidden><summary>ছবির credit (পোস্টের caption-এ দিতে পারেন)</summary><pre id="creditText"></pre></details>
       <div class="row"><a class="btn primary" id="download">⬇ ডাউনলোড</a><button id="shareVideo">📤 শেয়ার</button></div>
     </div>
   </section>
 </div>
 </main>
-<footer>সীমানা: geoBoundaries (CC BY 4.0) ও Natural Earth · Satellite: Sentinel-2 cloudless by EOX (CC BY 4.0) · আপনার ছবি ও গান আপনার ডিভাইসেই থাকে।</footer>
+<footer>সীমানা: geoBoundaries (CC BY 4.0) ও Natural Earth · Satellite: Sentinel-2 cloudless by EOX (CC BY 4.0) · আপনার ছবি ও গান আপনার ডিভাইসেই থাকে।<p class="madeby" lang="en">Made by <a href="https://www.facebook.com/mdminhazur44rahman" target="_blank" rel="noopener">Md. Minhazur Rahman Mahim</a> with Claude</p></footer>
 <div id="toast" role="status"></div>
 <script src="geodata.js"></script>
 <script src="places.js"></script>
 <script src="mp4-muxer.js"></script>
 <script src="render.js"></script>
 <script src="app.js"></script>
+<dialog id="installHelp" aria-label="অ্যাপ ইনস্টল">
+  <h2>অ্যাপ হিসেবে ইনস্টল</h2>
+  <ol id="installSteps"></ol>
+  <div class="row"><button class="primary" id="installOk">বুঝেছি</button><button id="installDone">ইনস্টল করে ফেলেছি</button></div>
+</dialog>
 <script src="splash.js"></script>
+<script src="install.js"></script>
 </body>
 </html>

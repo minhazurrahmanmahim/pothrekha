@@ -73,3 +73,16 @@ header h1 svg path{fill:none;stroke:#7fe0a0;stroke-width:4;stroke-dasharray:7 6;
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes pop{to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.famous{margin-bottom:8px}.famous label{font-size:.9rem;color:#93ab9f}
+#famous{max-height:150px;overflow:auto}
+.slider{display:block;margin-top:8px}.slider input{width:100%;accent-color:#ffce45;min-height:36px}
+.thumb{width:40px;height:40px;object-fit:cover;border-radius:8px}
+.file.mini{min-width:38px;min-height:38px;padding:0;justify-content:center}
+pre{white-space:pre-wrap;font:.75rem/1.5 system-ui;color:#93ab9f}
+.madeby{margin-top:10px;font-size:.8rem}
+.madeby a{color:#08130d;background:#ffce45;font-weight:700;border-radius:6px;padding:2px 8px;text-decoration:none;display:inline-block}
+#installBtn{margin:10px 4px 0}
+#installHelp{margin:auto;width:min(92vw,400px);background:#0f231b;color:#eef7f1;border:1px solid #2d5440;border-radius:18px;padding:18px}
+#installHelp::backdrop{background:#000c}
+#installHelp ol{list-style:decimal;padding-left:22px;display:block}
+#installHelp ol li{display:list-item;background:none;padding:4px 0}
