@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="পথরেখা">
 <link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -24,7 +24,7 @@
   <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40C8 20 40 30 38 10"/><circle cx="8" cy="40" r="5"/><circle cx="38" cy="10" r="5"/></svg>পথরেখা</h1>
   <p>আপনার পথ, আপনার গল্প — ভ্রমণের ম্যাপ ভিডিও বানান</p>
   <button id="guideBtn">▶ কীভাবে ভিডিও বানাবেন?</button>
-  <button id="installBtn" class="primary" hidden>📲 অ্যাপ ইনস্টল করুন</button>
+  <button id="installBtn" title="অ্যাপ ইনস্টল করুন" aria-label="অ্যাপ ইনস্টল করুন" hidden>📲 ইনস্টল</button>
 </header>
 <dialog id="guide" aria-label="কীভাবে ভিডিও বানাবেন">
   <button id="guideClose" aria-label="বন্ধ করুন">✕</button>
@@ -136,17 +136,21 @@
 </main>
 <footer>সীমানা: geoBoundaries (CC BY 4.0) ও Natural Earth · Satellite: Sentinel-2 cloudless by EOX (CC BY 4.0) · আপনার ছবি ও গান আপনার ডিভাইসেই থাকে।<p class="madeby" lang="en">Made by <a href="https://www.facebook.com/mdminhazur44rahman" target="_blank" rel="noopener">Md. Minhazur Rahman Mahim</a> with Claude</p></footer>
 <div id="toast" role="status"></div>
-<script src="geodata.js"></script>
-<script src="places.js"></script>
-<script src="mp4-muxer.js"></script>
-<script src="render.js"></script>
-<script src="app.js"></script>
+<script src="geodata.js?v=4"></script>
+<script src="places.js?v=4"></script>
+<script src="mp4-muxer.js?v=4"></script>
+<script src="render.js?v=4"></script>
+<script src="app.js?v=4"></script>
 <dialog id="installHelp" aria-label="অ্যাপ ইনস্টল">
   <h2>অ্যাপ হিসেবে ইনস্টল</h2>
   <ol id="installSteps"></ol>
   <div class="row"><button class="primary" id="installOk">বুঝেছি</button><button id="installDone">ইনস্টল করে ফেলেছি</button></div>
 </dialog>
-<script src="splash.js"></script>
-<script src="install.js"></script>
+<script src="splash.js?v=4"></script>
+<script src="install.js?v=4"></script>
+<script>
+/* if the main script did not finish (files from two different versions), say so instead of showing an empty page */
+if (!window.appReady) document.body.insertAdjacentHTML('afterbegin', '<p role="alert" style="background:#b3261e;color:#fff;padding:12px;text-align:center">ওয়েবসাইটের কিছু ফাইল পুরনো রয়ে গেছে। সব ফাইল একসাথে আবার আপলোড করুন।</p>');
+</script>
 </body>
 </html>

@@ -98,7 +98,10 @@ const mix = (a, b, p) => ({ x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p, 
 function build(project) {
   const legs = expand(project.trips);
   const intro = project.introOn ? project.introSec : 0, zoom = 2.2, leg = project.legSec, out = 1.8, card = 3.5;
-  const legsAt = intro + zoom, outAt = legsAt + legs.length * leg;
+  const legsAt = intro + zoom;
+  let at = legsAt;
+  legs.forEach(l => { l.photo = project.showPhotos && project.photos ? project.photos.get(`${l.b.lat},${l.b.lon}`) : null; l.start = at; at += leg + (l.photo ? project.photoSec : 0); });
+  const outAt = at;
   const places = new Map();
   legs.forEach(l => [l.a, l.b].forEach(p => places.set(`${p.lat},${p.lon}`, p)));
   return { legs, intro, zoom, leg, legsAt, outAt, out, card, duration: outAt + out + card, places: [...places.values()], total: legs.reduce((s, l) => s + l.km, 0), districts: new Set([...places.values()].map(p => p.district).filter(Boolean)).size };
@@ -115,11 +118,13 @@ function cameraAt(tl, cams, t) {
   if (!tl.legs.length) return cams.bd;
   if (t < tl.legsAt) return mix(cams.bd, cams.legCam[0], ease(clamp((t - tl.intro - 0.6) / (tl.zoom - 0.6))));
   if (t < tl.outAt) {
-    const i = Math.min(tl.legs.length - 1, Math.floor((t - tl.legsAt) / tl.leg)), p = (t - tl.legsAt) / tl.leg - i;
+    const i = legAt(tl, t), p = (t - tl.legs[i].start) / tl.leg;
     return mix(cams.legCam[Math.max(0, i - 1)], cams.legCam[i], ease(clamp(p / 0.55)));
   }
   return mix(cams.legCam[tl.legs.length - 1], cams.all, ease(clamp((t - tl.outAt) / tl.out)));
 }
+
+const legAt = (tl, t) => { let i = 0; while (i < tl.legs.length - 1 && t >= tl.legs[i + 1].start) i++; return i; };
 
 /* ---- drawing ---- */
 const lerp = (a, b, p) => [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
@@ -135,8 +140,8 @@ function draw(c, W, H, t, tl, cams, project) {
   drawMap(c, W, H, cam, project.style, u, project.districtLines);
   const scr = p => [W / 2 + (p[0] - cam.x) * cam.s, H / 2 + (p[1] - cam.y) * cam.s];
   const ended = t >= tl.outAt;
-  const idx = tl.legs.length ? Math.min(tl.legs.length - 1, Math.floor((t - tl.legsAt) / tl.leg)) : -1;
-  const frac = ended ? 1 : clamp((t - tl.legsAt) / tl.leg - idx);
+  const idx = tl.legs.length ? legAt(tl, t) : -1;
+  const frac = ended || idx < 0 ? 1 : clamp((t - tl.legs[idx].start) / tl.leg);
   const prog = ease(clamp(frac / 0.8));
   let head = null;
   c.lineCap = 'round';
@@ -170,6 +175,7 @@ function draw(c, W, H, t, tl, cams, project) {
     c.font = `700 ${18 * u}px ${FONT}`; c.lineWidth = 4 * u; c.strokeStyle = 'rgba(0,0,0,.7)';
     const h = head || scr(l.p1), s = `+${num(l.km)} ${unit}`;
     c.strokeText(s, h[0], h[1] + 28 * u); c.fillStyle = '#fff'; c.fillText(s, h[0], h[1] + 28 * u);
+    if (l.photo && frac >= 0.75) drawPhoto(c, W, H, u, scr(l.p1), l.photo, label(l.b), clamp((t - l.start - tl.leg * 0.75) / 0.3));
   } else if (tl.legs.length && t < tl.legsAt) tag(tl.legs[0].a, label(tl.legs[0].a));
   if (t >= tl.intro && t < tl.legsAt - 0.8) {
     c.globalAlpha = clamp((tl.legsAt - 0.8 - t) * 2);
@@ -204,6 +210,21 @@ function draw(c, W, H, t, tl, cams, project) {
     c.fillStyle = 'rgba(255,255,255,.75)'; fitText(c, ATTRIB, 400, 11 * u, W - 16 * u); c.shadowColor = '#000'; c.shadowBlur = 3 * u; c.fillText(ATTRIB, W / 2, H - 12 * u); c.shadowBlur = 0;
   }
   if (tl.intro && t < tl.intro + 0.6) drawIntro(c, W, H, t, tl, project, u);
+}
+function drawPhoto(c, W, H, u, at, photo, title, a) {
+  const img = photo.img, w = 250 * u, ih = 165 * u, pad = 8 * u, cw = w + pad * 2, ch = ih + pad + 48 * u;
+  const x = Math.max(10 * u, Math.min(W - cw - 10 * u, at[0] - cw / 2));
+  let y = at[1] - ch - 62 * u;
+  if (y < H * (H > W ? 0.19 : 0.21)) y = at[1] + 48 * u;
+  y = Math.min(y, H - ch - 24 * u);
+  const s = 0.7 + 0.3 * (1 - (1 - a) ** 3);
+  c.save(); c.globalAlpha = a; c.translate(x + cw / 2, y + ch / 2); c.scale(s, s); c.translate(-cw / 2, -ch / 2);
+  c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 18 * u; c.fillStyle = '#fff'; roundRect(c, 0, 0, cw, ch, 12 * u); c.fill(); c.shadowBlur = 0;
+  const iw = img.naturalWidth || img.width, hh = img.naturalHeight || img.height, k = Math.max(w / iw, ih / hh), sw = w / k, sh = ih / k;
+  c.drawImage(img, (iw - sw) / 2, (hh - sh) / 2, sw, sh, pad, pad, w, ih);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#0d2016'; fitText(c, title, 700, 18 * u, w); c.fillText(title, cw / 2, ih + pad + 17 * u);
+  if (photo.credit) { c.fillStyle = '#66756c'; fitText(c, photo.credit, 400, 10 * u, w); c.fillText(photo.credit, cw / 2, ih + pad + 37 * u); }
+  c.restore();
 }
 function drawIntro(c, W, H, t, tl, project, u) {
   c.globalAlpha = t < tl.intro ? 1 : clamp(1 - (t - tl.intro) / 0.6);

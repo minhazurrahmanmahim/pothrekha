@@ -4,9 +4,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('show'), 2600); };
 const KEY = 'tripvideo-v1';
+const BN_DIST = Object.fromEntries(PLACE_DATA.district.map(d => [d[0], d[1]]));
 const BN_TYPE = { district: 'জেলা', spot: 'দর্শনীয় স্থান', upazila: 'উপজেলা/থানা' };
-const ALL = Object.entries(PLACE_DATA).flatMap(([type, list]) => list.map(([name, bn, lat, lon, district]) => ({ type, name, bn, lat, lon, district })));
-const place = p => ({ name: p.name, bn: p.bn, lat: p.lat, lon: p.lon, district: p.district });
+const ALL = Object.entries(PLACE_DATA).flatMap(([type, list]) => list.map(([name, bn, lat, lon, district, wiki]) => ({ type, name, bn, lat, lon, district, wiki: wiki || '' })));
+const place = p => ({ name: p.name, bn: p.bn, lat: p.lat, lon: p.lon, district: p.district, wiki: p.wiki || '' });
+const keyOf = p => `${p.lat},${p.lon}`;
 
 /* which district is a point in (for custom pins) */
 function districtOf(lat, lon) {
@@ -19,26 +21,62 @@ function districtOf(lat, lon) {
 }
 
 /* ---------- state ---------- */
-const defaults = { trips: [], introOn: true, introSec: 3.5, line1: 'I thought 2026 was boring for me', line2: 'until I mapped', line3: 'every kilometer', ratio: '9:16', quality: '1080', style: 'satellite', legSec: 1.2, lang: 'en', year: '2026', districtLines: false, author: '', nameStyle: 'gold', nameAlways: true };
+const defaults = { trips: [], introOn: true, introSec: 3.5, line1: 'I thought 2026 was boring for me', line2: 'until I mapped', line3: 'every kilometer', ratio: '9:16', quality: '1080', style: 'satellite', legSec: 1.2, lang: 'en', year: '2026', districtLines: false, author: '', nameStyle: 'gold', nameAlways: true, showPhotos: true, photoSec: 1.5 };
 const okStop = s => s && typeof s.name === 'string' && Number.isFinite(s.lat) && Number.isFinite(s.lon) && s.lat > 5 && s.lat < 45 && s.lon > 60 && s.lon < 120;
 function clean(data) { /* validates anything coming from storage, a file or a link */
   const out = { ...defaults };
   if (!data || typeof data !== 'object') return { ...out, trips: [] };
   for (const k of Object.keys(defaults)) if (k !== 'trips' && typeof data[k] === typeof defaults[k]) out[k] = data[k];
-  if (![0.7, 1.2, 1.8].includes(out.legSec)) out.legSec = 1.2;
+  out.legSec = out.legSec >= 0.4 && out.legSec <= 4 ? out.legSec : 1.2;
+  if (![1, 1.5, 2.5].includes(out.photoSec)) out.photoSec = 1.5;
   if (!['9:16', '16:9'].includes(out.ratio)) out.ratio = '9:16';
   if (!['720', '1080', '1440'].includes(out.quality)) out.quality = '1080';
   out.introSec = 3.5;
   out.author = out.author.slice(0, 30);
   if (!['gold', 'badge', 'neon'].includes(out.nameStyle)) out.nameStyle = 'gold';
-  out.trips = (Array.isArray(data.trips) ? data.trips : []).slice(0, 200).map(t => ({ mode: ['one', 'return', 'loop'].includes(t?.mode) ? t.mode : 'one', stops: (Array.isArray(t?.stops) ? t.stops : []).filter(okStop).slice(0, 50).map(s => ({ name: s.name.slice(0, 60), bn: String(s.bn || s.name).slice(0, 60), lat: s.lat, lon: s.lon, district: String(s.district || '') })) })).filter(t => t.stops.length > 1);
+  out.trips = (Array.isArray(data.trips) ? data.trips : []).slice(0, 200).map(t => ({ mode: ['one', 'return', 'loop'].includes(t?.mode) ? t.mode : 'one', stops: (Array.isArray(t?.stops) ? t.stops : []).filter(okStop).slice(0, 50).map(s => ({ name: s.name.slice(0, 60), bn: String(s.bn || s.name).slice(0, 60), lat: s.lat, lon: s.lon, district: String(s.district || ''), wiki: String(s.wiki || '').slice(0, 90) })) })).filter(t => t.stops.length > 1);
   return out;
 }
 let state, draft = [], editing = -1;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = clean(null); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 let photo = null, music = null;
-const project = () => ({ ...state, photo });
+const ownPhotos = new Map(), webPhotos = new Map(), pending = new Map();
+const allPhotos = () => new Map([...webPhotos].filter(([, v]) => v).concat([...ownPhotos]));
+const project = () => ({ ...state, photo, photos: allPhotos() });
+
+/* ---------- place photos: free-licensed images from Wikipedia / Wikimedia Commons ---------- */
+const wikiApi = async q => { const r = await fetch('https://en.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&' + new URLSearchParams(q), { signal: AbortSignal.timeout?.(9000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+const plain = html => (new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+const loadImage = src => new Promise((ok, no) => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => ok(img); img.onerror = no; img.src = src; });
+async function fetchPhoto(p) {
+  const base = { prop: 'pageimages|coordinates', piprop: 'thumbnail|name', pithumbsize: 500, redirects: 1 };
+  /* a page is only accepted if its picture is a photo and, when it has a location, that location is near the place */
+  const good = (page, needCoords, radius) => {
+    if (!page?.thumbnail || /\.(svg|gif)$|map|locator|flag|logo|seal/i.test(page.pageimage || '')) return false;
+    const c = page.coordinates?.[0]; return c ? Video.km(p, { lat: c.lat, lon: c.lon }) < radius : !needCoords;
+  };
+  let page = (await wikiApi({ ...base, titles: p.wiki })).query?.pages?.[0];
+  if (!good(page, false, 60)) page = (await wikiApi({ ...base, generator: 'search', gsrsearch: `${p.name} Bangladesh`, gsrlimit: 5 })).query?.pages?.sort((x, y) => x.index - y.index).find(x => good(x, true, 8));
+  if (!page) return null;
+  let credit = 'Wikimedia Commons';
+  try {
+    const info = (await wikiApi({ prop: 'imageinfo', iiprop: 'extmetadata', titles: 'File:' + page.pageimage })).query.pages[0].imageinfo[0].extmetadata;
+    if (info.NonFree?.value) return null;
+    credit = [plain(info.Artist?.value).slice(0, 40), plain(info.LicenseShortName?.value), 'Wikimedia'].filter(Boolean).join(' · ');
+  } catch {}
+  return { img: await loadImage(page.thumbnail.source), credit };
+}
+function loadPhotos() {
+  if (!state.showPhotos) return Promise.resolve();
+  const wanted = [...state.trips.flatMap(t => t.stops), ...draft].filter(s => s.wiki && !ownPhotos.has(keyOf(s)));
+  return Promise.all(wanted.map(s => {
+    const k = keyOf(s);
+    if (webPhotos.has(k)) return null;
+    if (!pending.has(k)) pending.set(k, fetchPhoto(s).then(v => { webPhotos.set(k, v); if (v) { setup(); renderTrips(); renderDraft(); if (!playing) frame(); } }).catch(() => {}).finally(() => pending.delete(k)));
+    return pending.get(k);
+  }));
+}
 
 /* ---------- picker map ---------- */
 const picker = $('#picker'), pc = picker.getContext('2d');
@@ -125,11 +163,11 @@ function search() {
   const q = norm($('#search').value);
   if (!q) { results.hidden = true; return; }
   const rank = { district: 0, spot: 1, upazila: 2 };
-  found = ALL.filter(p => norm(p.name).includes(q) || norm(p.bn).includes(q)).sort((a, b) => (norm(b.name).startsWith(q) || norm(b.bn).startsWith(q)) - (norm(a.name).startsWith(q) || norm(a.bn).startsWith(q)) || rank[a.type] - rank[b.type]).slice(0, 30);
+  found = ALL.filter(p => norm(p.name).includes(q) || norm(p.bn).includes(q) || (p.type === 'spot' && (norm(p.district) === q || norm(BN_DIST[p.district] || '') === q))).sort((a, b) => (norm(b.name).startsWith(q) || norm(b.bn).startsWith(q)) - (norm(a.name).startsWith(q) || norm(a.bn).startsWith(q)) || rank[a.type] - rank[b.type]).slice(0, 30);
   renderResults(true);
 }
 function renderResults(offerOnline) {
-  results.innerHTML = found.map((p, i) => `<button data-i="${i}">${esc(p.bn)} · ${esc(p.name)}<small>${esc(BN_TYPE[p.type] || p.detail || '')}${p.district && p.type !== 'district' ? ' · ' + esc(p.district) : ''}</small></button>`).join('') + (offerOnline ? '<button data-online="1">🌐 অনলাইনে আরও খুঁজুন</button>' : found.length ? '<button disabled><small>Search: © OpenStreetMap contributors</small></button>' : '<button disabled>কিছু পাওয়া যায়নি — ম্যাপে ট্যাপ করে পিন দিন</button>');
+  results.innerHTML = found.map((p, i) => `<button data-i="${i}">${esc(p.bn)} · ${esc(p.name)}<small>${esc(BN_TYPE[p.type] || p.detail || '')}${p.district && p.type !== 'district' ? ' · ' + esc(BN_DIST[p.district] || p.district) : ''}</small></button>`).join('') + (offerOnline ? '<button data-online="1">🌐 অনলাইনে আরও খুঁজুন</button>' : found.length ? '<button disabled><small>Search: © OpenStreetMap contributors</small></button>' : '<button disabled>কিছু পাওয়া যায়নি — ম্যাপে ট্যাপ করে পিন দিন</button>');
   results.hidden = false;
 }
 async function online() {
@@ -151,18 +189,33 @@ function pick(i) {
 results.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.online) online(); else if (b.dataset.i) pick(+b.dataset.i); };
 document.addEventListener('click', e => { if (!e.target.closest('.searchbox')) results.hidden = true; });
 
+/* ---------- famous places by district ---------- */
+const sel = $('#district');
+sel.innerHTML = '<option value="">জেলা বাছুন…</option>' + PLACE_DATA.district.slice().sort((x, y) => x[1].localeCompare(y[1], 'bn')).map(d => `<option value="${esc(d[0])}">${esc(d[1])}</option>`).join('');
+sel.onchange = () => {
+  const list = ALL.filter(p => p.type === 'spot' && p.district === sel.value);
+  $('#famous').innerHTML = list.map(p => `<button data-name="${esc(p.name)}">＋ ${esc(p.bn)}</button>`).join('');
+};
+$('#famous').onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = ALL.find(x => x.type === 'spot' && x.name === b.dataset.name); addStop(p); view = { x: Video.mx(p.lon), y: Video.my(p.lat), s: Math.max(view.s, home().s * 3) }; paintPicker(); };
+
 /* ---------- trips ---------- */
 const mode = () => document.querySelector('[name=mode]:checked').value;
 const setMode = m => document.querySelector(`[name=mode][value=${m}]`).checked = true;
 function addStop(p) {
   const last = draft[draft.length - 1];
   if (last && last.lat === p.lat && last.lon === p.lon) return toast('একই জায়গা পরপর দুবার হবে না');
-  draft.push(place(p)); renderDraft(); toast(`${p.bn} যোগ হলো`);
+  draft.push(place(p)); renderDraft(); loadPhotos(); toast(`${p.bn} যোগ হলো`);
 }
 const path = t => { let s = t.stops.map(x => x.bn); if (t.mode === 'return') s = s.concat(s.slice(0, -1).reverse()); if (t.mode === 'loop' && s.length > 2) s.push(s[0]); return s.join(' → '); };
 const rowButtons = (i, n) => `<button data-a="up" data-i="${i}" aria-label="উপরে" ${i ? '' : 'disabled'}>↑</button><button data-a="down" data-i="${i}" aria-label="নিচে" ${i < n - 1 ? '' : 'disabled'}>↓</button>`;
+const thumb = p => { const v = allPhotos().get(keyOf(p)); return v ? `<img class="thumb" alt="" src="${v.img.src}">` : ''; };
+$('#draft').onchange = e => {
+  const i = e.target.dataset.photo, file = e.target.files?.[0]; if (i === undefined || !file) return;
+  const stop = draft[+i];
+  loadImage(URL.createObjectURL(file)).then(img => { ownPhotos.set(keyOf(stop), { img, credit: '' }); renderDraft(); setup(); renderTrips(); frame(); toast('ছবি যোগ হলো'); }, () => toast('ছবিটা খোলা গেল না। JPG বা PNG দিন।'));
+};
 function renderDraft() {
-  $('#draft').innerHTML = draft.map((p, i) => `<li><span>${i + 1}. ${esc(p.bn)}</span>${rowButtons(i, draft.length)}<button data-a="del" data-i="${i}" aria-label="মুছুন">✕</button></li>`).join('') || '<li><span class="hint">উপরে সার্চ করুন বা ম্যাপ থেকে বাছুন। প্রথমে যেখান থেকে শুরু, তারপর যেখানে গেছেন।</span></li>';
+  $('#draft').innerHTML = draft.map((p, i) => `<li>${thumb(p)}<span>${i + 1}. ${esc(p.bn)}</span><label class="file mini" title="নিজের ছবি দিন">📷<input type="file" accept="image/*" data-photo="${i}" aria-label="${esc(p.bn)} এর ছবি"></label>${rowButtons(i, draft.length)}<button data-a="del" data-i="${i}" aria-label="মুছুন">✕</button></li>`).join('') || '<li><span class="hint">উপরে সার্চ করুন বা ম্যাপ থেকে বাছুন। প্রথমে যেখান থেকে শুরু, তারপর যেখানে গেছেন।</span></li>';
   $('#preview_path').textContent = draft.length > 1 ? 'অ্যানিমেশন: ' + path({ stops: draft, mode: mode() }) : '';
   $('#addTrip').textContent = editing >= 0 ? '✔ পরিবর্তন সেভ করুন' : '✔ ট্রিপ যোগ করুন';
   paintPicker();
@@ -228,10 +281,11 @@ function fromLink() {
 }
 
 /* ---------- settings ---------- */
-const FIELDS = ['line1', 'line2', 'line3', 'ratio', 'quality', 'style', 'legSec', 'lang', 'year', 'author', 'nameStyle'];
-function fillSettings() { FIELDS.forEach(id => $('#' + id).value = state[id]); $('#introOn').checked = state.introOn; $('#districtLines').checked = state.districtLines; $('#nameAlways').checked = state.nameAlways; }
-FIELDS.forEach(id => $('#' + id).addEventListener('input', e => { state[id] = id === 'legSec' ? +e.target.value : e.target.value; changed(); if (/^line/.test(id) || /^(author|nameStyle)$/.test(id)) { if (/^(author|nameStyle)$/.test(id)) document.fonts?.load('40px Galada', state.author || 'a').then(frame, () => {}); seekTo(2); } }));
-['introOn', 'districtLines', 'nameAlways'].forEach(id => $('#' + id).onchange = e => { state[id] = e.target.checked; changed(); });
+const FIELDS = ['line1', 'line2', 'line3', 'ratio', 'quality', 'style', 'photoSec', 'lang', 'year', 'author', 'nameStyle'];
+function fillSettings() { FIELDS.forEach(id => $('#' + id).value = state[id]); $('#introOn').checked = state.introOn; $('#districtLines').checked = state.districtLines; $('#nameAlways').checked = state.nameAlways; $('#showPhotos').checked = state.showPhotos; }
+$('#speed').oninput = e => { state.legSec = Math.round(120 / +e.target.value) / 100; changed(); };
+FIELDS.forEach(id => $('#' + id).addEventListener('input', e => { state[id] = id === 'photoSec' ? +e.target.value : e.target.value; changed(); if (/^line/.test(id) || /^(author|nameStyle)$/.test(id)) { if (/^(author|nameStyle)$/.test(id)) document.fonts?.load('40px Galada', state.author || 'a').then(frame, () => {}); seekTo(2); } }));
+['introOn', 'districtLines', 'nameAlways', 'showPhotos'].forEach(id => $('#' + id).onchange = e => { state[id] = e.target.checked; changed(); });
 $('#photo').onchange = e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   const img = new Image(), url = URL.createObjectURL(file);
@@ -251,6 +305,8 @@ $('#noMusic').onclick = () => { music = null; $('#musicName').textContent = ''; 
 const player = $('#player'), ctx = player.getContext('2d');
 let tl, cams, time = 0, playing = false, raf = 0, last = 0;
 function setup() {
+  $('#speedText').textContent = `${(1.2 / state.legSec).toFixed(1)}× · প্রতি রুটে ${state.legSec.toFixed(1)} সেকেন্ড`;
+  $('#speed').value = 1.2 / state.legSec;
   const [w, h] = Video.sizeOf(state.ratio, 720);
   player.width = w; player.height = h;
   player.style.aspectRatio = `${w} / ${h}`;
@@ -276,7 +332,7 @@ $('#play').onclick = () => {
 };
 $('#seek').oninput = e => seekTo(e.target.value / 1000 * tl.duration);
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
-function changed() { save(); setup(); renderTrips(); frame(); paintPicker(); }
+function changed() { save(); loadPhotos(); setup(); renderTrips(); frame(); paintPicker(); }
 let tileTimer = 0;
 Video.setOnTile(() => { if (tileTimer) return; tileTimer = setTimeout(() => { tileTimer = 0; paintPicker(); if (!playing) frame(); }, 150); });
 
@@ -288,12 +344,16 @@ $('#export').onclick = async () => {
   $('#export').disabled = true; $('#busy').hidden = false; $('#result').hidden = true;
   let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {}
   try {
+    $('#status').textContent = 'জায়গার ছবি লোড হচ্ছে…'; await loadPhotos();
+    if (mine.signal.aborted) throw new DOMException('cancelled', 'AbortError');
     const out = await Video.exportVideo(project(), state.ratio, +state.quality, music, (text, p) => { $('#status').textContent = `${text}… ${Math.round(p * 100)}% — এই পেজ খোলা রাখুন`; $('#bar').value = p; }, mine.signal);
     if (result) URL.revokeObjectURL(result.url);
     const name = `travel-map-${out.width}x${out.height}.${out.ext}`;
     result = { ...out, name, url: URL.createObjectURL(out.blob) };
     $('#video').src = result.url; $('#download').href = result.url; $('#download').download = name;
     $('#info').textContent = `${out.width}×${out.height} · ${out.ext.toUpperCase()} · ${Math.round(out.duration)} সেকেন্ড · ${(out.blob.size / 1048576).toFixed(1)} MB${out.silent ? ' · এই browser গান যোগ করতে পারেনি' : ''}${out.opus ? ' · গান Opus format-এ আছে, Instagram-এ আওয়াজ না এলে Instagram থেকেই গান যোগ করুন' : ''}`;
+    const credits = state.showPhotos ? [...new Map(state.trips.flatMap(t => t.stops).filter(s => !ownPhotos.has(keyOf(s)) && webPhotos.get(keyOf(s))).map(s => [keyOf(s), `${s.name}: ${webPhotos.get(keyOf(s)).credit}`])).values()] : [];
+    $('#credits').hidden = !credits.length; $('#creditText').textContent = credits.join('\n');
     $('#result').hidden = false; toast('ভিডিও তৈরি!');
   } catch (e) {
     console.warn(e);
@@ -317,8 +377,9 @@ guide.onclick = e => { if (e.target === guide) closeGuide(); };
 $('#guideTry').onclick = () => { closeGuide(); if (!state.trips.length) $('#sample').click(); time = 0; $('#out').scrollIntoView({ behavior: 'smooth' }); $('#play').click(); };
 
 /* ---------- start ---------- */
-fromLink(); fillSettings(); setup(); renderDraft(); renderTrips(); frame(); sizePicker();
+fromLink(); fillSettings(); setup(); renderDraft(); renderTrips(); frame(); sizePicker(); loadPhotos();
 new ResizeObserver(sizePicker).observe(picker);
 addEventListener('hashchange', () => { fromLink(); fillSettings(); changed(); });
 document.fonts?.ready.then(() => { frame(); paintPicker(); });
+window.appReady = true;
 })();

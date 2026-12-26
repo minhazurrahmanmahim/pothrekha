@@ -1,5 +1,5 @@
 /* network first, so a new deploy shows up right away; the cache is only used offline */
-const CACHE = 'pothrekha-v1';
+const CACHE = 'pothrekha-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'render.js', 'places.js', 'geodata.js', 'mp4-muxer.js', 'splash.js', 'install.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
