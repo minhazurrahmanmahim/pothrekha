@@ -1,4 +1,4 @@
-# পথরেখা (PothRekha) 🇧🇩
+# পথতুলি (PothTuli) 🇧🇩
 
 Bangladesh-er map-e nijer travel animation video. Plain HTML/JS — kono build, server ba API key lage na.
 
